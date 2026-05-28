@@ -170,11 +170,10 @@ function Ensure-SdkNativeMirror {
     return (Resolve-Path -LiteralPath $SdkNativeLink).Path
 }
 
-$RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
+$RepoRoot = Resolve-Path (Join-Path (Join-Path $PSScriptRoot "..") "..")
 $SdkRoot = Resolve-DevEcoSdkRoot $SdkRoot
 $VcpkgRoot = Resolve-VcpkgRoot $VcpkgRoot
-$BuildWorkspace = Join-Path $RepoRoot ".build"
-$SdkNativeLink = Join-Path $BuildWorkspace "ohos-sdk-native"
+$SdkNativeLink = Join-Path $PSScriptRoot "ohos-sdk-native"
 $SdkNative = Ensure-SdkNativeMirror $SdkRoot $SdkNativeLink
 $CMake = Join-Path $SdkNative (Join-Path "build-tools/cmake/bin" (Get-ExecutableName "cmake"))
 $Ninja = Join-Path $SdkNative (Join-Path "build-tools/cmake/bin" (Get-ExecutableName "ninja"))
@@ -185,23 +184,23 @@ if (Test-IsWindows) {
     $VsBuildToolsRoot = Split-Path (Split-Path $VcpkgRoot -Parent) -Parent
     $VsCMakeBin = Join-Path (Join-Path (Join-Path (Join-Path (Join-Path (Join-Path $VsBuildToolsRoot "Common7") "IDE") "CommonExtensions") "Microsoft") "CMake") "CMake/bin"
 }
-$VcpkgDownloads = Join-Path $BuildWorkspace ".vcpkg-downloads"
-$VcpkgBinaryCache = Join-Path $BuildWorkspace ".vcpkg-binary-cache"
-$VcpkgArchives = Join-Path $BuildWorkspace ".vcpkg-archives"
-$ZitiSource = Join-Path $BuildWorkspace "ziti-sdk-c"
-$TlsuvSource = Join-Path $BuildWorkspace "tlsuv"
-$OverlayCommon = Join-Path (Join-Path $RepoRoot "vcpkg-overlays") "common"
-$OverlayLinux = Join-Path (Join-Path $RepoRoot "vcpkg-overlays") "linux"
+$VcpkgDownloads = Join-Path $PSScriptRoot ".vcpkg-downloads"
+$VcpkgBinaryCache = Join-Path $PSScriptRoot ".vcpkg-binary-cache"
+$VcpkgArchives = Join-Path $PSScriptRoot ".vcpkg-archives"
+$ZitiSource = Join-Path $PSScriptRoot "ziti-sdk-c"
+$TlsuvSource = Join-Path $PSScriptRoot "tlsuv"
+$OverlayCommon = Join-Path (Join-Path $PSScriptRoot "vcpkg-overlays") "common"
+$OverlayLinux = Join-Path (Join-Path $PSScriptRoot "vcpkg-overlays") "linux"
 $ArchSettings = @{
     "arm64-v8a" = @{
         BuildName = "arm64"
         Triplet = "arm64-ohos"
-        DefaultInstallRoot = "prebuilt/arm64-v8a"
+        DefaultInstallRoot = "oh/entry/src/main/cpp/OpenZitiH5/ziti-sdk-c"
     }
     "x86_64" = @{
         BuildName = "x86_64"
         Triplet = "x64-ohos"
-        DefaultInstallRoot = "prebuilt/x86_64"
+        DefaultInstallRoot = "oh/entry/src/main/cpp/OpenZitiH5/ziti-sdk-c-emulator"
     }
 }
 $ArchConfig = $ArchSettings[$Arch]
@@ -210,7 +209,7 @@ if ([string]::IsNullOrWhiteSpace($InstallRoot)) {
     $InstallRoot = $ArchConfig["DefaultInstallRoot"]
 }
 $BuildRoot = Join-Path $ZitiSource "build-ohos-$($ArchConfig["BuildName"])-vcpkg"
-$TripletDir = Join-Path $RepoRoot "openharmony-triplets"
+$TripletDir = Join-Path $PSScriptRoot "openharmony-triplets"
 $InstallPath = Join-Path $RepoRoot $InstallRoot
 $VcpkgInstalled = Join-Path $BuildRoot "vcpkg_installed"
 $TargetInstalled = Join-Path $VcpkgInstalled $TargetTriplet
@@ -384,13 +383,30 @@ function Apply-ZitiHarmonyPatches {
     model_list_append(&er->cfg.controllers, strdup(er->enrollment.controller));
     const char *controller_url;
     MODEL_LIST_FOREACH(controller_url, er->enrollment.controllers) {
-        if (controller_url != NULL && strcmp(controller_url, er->enrollment.controller) != 0) {
-            model_list_append(&er->cfg.controllers, strdup(controller_url));
+        if (controller_url == NULL) {
+            continue;
         }
+
+        const char *normalized_controller_url = controller_url;
+        char *owned_controller_url = NULL;
+        if (strncmp(controller_url, "tls:", strlen("tls:")) == 0) {
+            const char *tls_controller_host = controller_url + strlen("tls:");
+            size_t url_len = strlen("https://") + strlen(tls_controller_host) + 1;
+            owned_controller_url = malloc(url_len);
+            if (owned_controller_url != NULL) {
+                snprintf(owned_controller_url, url_len, "https://%s", tls_controller_host);
+                normalized_controller_url = owned_controller_url;
+            }
+        }
+
+        if (strcmp(normalized_controller_url, er->enrollment.controller) != 0) {
+            model_list_append(&er->cfg.controllers, strdup(normalized_controller_url));
+        }
+        free(owned_controller_url);
     }
     ziti_ctrl_init(er->loop, &er->controller, &er->cfg.controllers, er->tls);
 "@
-    $ControllerListPattern = '(?s)er->cfg\.controller_url\s*=\s*strdup\(er->enrollment\.controller\);\s*model_list_append\(&er->cfg\.controllers,\s*strdup\(er->enrollment\.controller\)\);\s*ziti_ctrl_init\(er->loop,\s*&er->controller,\s*&er->cfg\.controllers,\s*er->tls\);'
+    $ControllerListPattern = '(?s)er->cfg\.controller_url\s*=\s*strdup\(er->enrollment\.controller\);\s*model_list_append\(&er->cfg\.controllers,\s*strdup\(er->enrollment\.controller\)\);\s*(?:const char \*controller_url;\s*MODEL_LIST_FOREACH\(controller_url,\s*er->enrollment\.controllers\)\s*\{.*?\}\s*)?ziti_ctrl_init\(er->loop,\s*&er->controller,\s*&er->cfg\.controllers,\s*er->tls\);'
     $Patched = [regex]::Replace($Source, $ControllerListPattern, [System.Text.RegularExpressions.MatchEvaluator]{ param($Match) $ControllerListReplacement }, 1)
 
     if ($Patched -eq $Source) {

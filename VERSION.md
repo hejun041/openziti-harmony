@@ -11,11 +11,12 @@
 
 | ABI | Target | Path | SHA-256 |
 | --- | --- | --- | --- |
-| `arm64-v8a` | real device | `prebuilt/arm64-v8a/lib/arm64-v8a/libziti.so` | `E0A2095A1BDAD2D2C0C34BC64D8E72358FF2057652E87DE0D75D1CE12409B55D` |
-| `x86_64` | emulator | `prebuilt/x86_64/lib/x86_64/libziti.so` | `B5DBCF9E34B810B128823B9E9FF46E5FB82B7F58E4C3B6D37A9E9EF10785653E` |
+| `arm64-v8a` | real device | `prebuilt/arm64-v8a/lib/arm64-v8a/libziti.so` | `26C31ED42EEDB35CEC87B689C533462A2435F4ED12C637740FB63DE95ADBDA56` |
+| `x86_64` | emulator | `prebuilt/x86_64/lib/x86_64/libziti.so` | `D5B79C05BAE0D5D946211EF6A4C44B921CFDE3D6DDAD8B51BE281B48EB3BC774` |
 
 ## Local Harmony Patches
 
 - tlsuv mbedTLS verification patch: accept the enrollment JWT pinned certificate when the SDK-level verification callback succeeds.
 - tlsuv CA parse patch: parse non-null-terminated CA buffers safely with mbedTLS.
 - ziti enrollment controller fallback patch: include all controller URLs from the JWT `ctrls` list, not only the primary controller URL.
+- ziti enrollment controller URL normalization patch: convert JWT `tls:host:port` controller values to `https://host:port` before passing them to tlsuv.
