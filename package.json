@@ -1,0 +1,12 @@
+{
+  "name": "openziti-harmonyos-prebuilt",
+  "version": "1.16.0-ohos.1",
+  "private": false,
+  "description": "Prebuilt OpenZiti C SDK libziti.so for HarmonyOS/OpenHarmony devices and emulator.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "node ./scripts/build-ziti-ohos.js all",
+    "build:device": "node ./scripts/build-ziti-ohos.js arm64-v8a",
+    "build:emulator": "node ./scripts/build-ziti-ohos.js x86_64"
+  }
+}

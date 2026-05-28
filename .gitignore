@@ -1,0 +1,9 @@
+.build/
+.vcpkg-*/
+ziti-sdk-c/
+tlsuv/
+ohos-sdk-native/
+node_modules/
+npm-debug.log
+yarn-error.log
+.DS_Store

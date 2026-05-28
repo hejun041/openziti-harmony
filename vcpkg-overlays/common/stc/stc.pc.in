@@ -1,0 +1,11 @@
+prefix=${pcfiledir}/../..
+includedir=${prefix}/include
+libdir=${prefix}/lib
+
+Name: stc
+Description: A modern, user friendly, generic, type-safe and fast C99 container library.
+URL: https://github.com/stclib/STC
+Version: 5.0
+
+Libs: "-L${libdir}" -lstc -lm
+Cflags: "-I${includedir}"
